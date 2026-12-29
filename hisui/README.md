@@ -1,6 +1,8 @@
 # ひすい（湊のカワセミキャラ）3Dモデル
 
-![ひすい](hisui.png)
+| ふつう | ぬいぐるみ |
+|---|---|
+| ![ひすい](hisui.png) | ![ひすい（ぬいぐるみ）](hisui_plush.png) |
 
 まるいちびキャラのカワセミ。高さ約 10 cm で作ってある（頭のてっぺんまで 96 mm、くちばしの先から尾まで 109 mm）。
 [Bob](https://github.com/bndrwe/bob) のスクリプト `hisui.pipe` から書き出している。
@@ -11,10 +13,13 @@
 |---|---|---|
 | `hisui.glb` | 色つきモデル（パーツ・色ごとに分かれている） | Blender、three.js、Unity、Windows の 3D ビューアー、ブラウザのビューアーなど |
 | `hisui.usdz` | 色つきモデル | iPhone・iPad でタップすると AR で机の上に置ける |
+| `hisui_plush.glb` | ぬいぐるみ版。起毛した布の凹凸（ノーマルマップ）と布の光沢（sheen）つき | 同上 |
 | `hisui_print.stl` / `hisui_print.3mf` | 1 つにつながった単色の立体（mm 単位） | 3D プリンタ用 |
 | `hisui.png` | レンダリング画像 | |
 | `hisui_turntable.gif` | ぐるっと一周する GIF | |
-| `hisui.pipe` | 元のスクリプト | 色や形を直すとき |
+| `hisui_plush.png` / `hisui_plush_turntable.gif` | ぬいぐるみ版の画像と GIF | |
+| `hisui.pipe` | 元のスクリプト（`PLUSH=1` でぬいぐるみ版） | 色や形を直すとき |
+| `plush_tex.py` | ぬいぐるみ版 GLB に布の凹凸を貼るスクリプト | |
 
 ## 色
 
@@ -25,8 +30,17 @@
 | 背中の筋・翼の点 | `#3fd3e3` |
 | お腹・目の帯 | `#ee7b2c` |
 | のど・首の横の白い点 | `#f7f3ea` |
-| くちばし・目 | `#18181c` |
+| くちばし・目 | `#18181c`（ぬいぐるみ版のくちばしは `#2a2a30` のフェルト） |
 | 足 | `#e5503a` |
+
+## ぬいぐるみ版
+
+- 画像と GIF の毛並みは、Bob が短い毛（約 1 mm）を実際に生やしてレンダリングしたもの。
+  体と頭は毛が下・後ろ向きに流れ、くちばしと足はフェルト、目はつやのあるプラスチックの目玉。
+- GLB には毛そのものは入らない（入れると 4 万本で 25 MB になり、ぬいぐるみより毛むくじゃらに見える）。
+  代わりに、毛足の凹凸を描いた画像（ノーマルマップ）を貼り、布の光沢（sheen）をつけている。
+  近くで見ると起毛した布に見える。光沢の効き方はビューアーによって違う。
+- 色の模様は上に重ねたシールではなく、はめ込みのパーツにしてある（下の毛が突き抜けないように）。
 
 ## 3D プリントするとき
 
@@ -41,10 +55,19 @@
 bob eval --scene --out hisui.glb --out hisui.usdz --render hisui.png hisui.pipe
 ```
 
+ぬいぐるみ版は `--set PLUSH=1` をつける。GLB は Bob の `tools/glb_uv.py` で UV をつけてから布の凹凸を貼る。
+
+```sh
+bob eval --set PLUSH=1 --render hisui_plush.png hisui.pipe
+bob eval --set PLUSH=1 --scene --out plush_bare.glb hisui.pipe
+python3 path/to/bob/tools/glb_uv.py plush_bare.glb plush_uv.glb --scale 0.012
+python3 plush_tex.py plush_uv.glb hisui_plush.glb
+```
+
 3D プリント用は、スクリプトの最後に全部をつなぐ 1 行を足して書き出す。
 
 ```sh
-{ cat hisui.pipe; echo 'figure = body | add(head) | add(wings) | add(tail) | add(beak) | add(eyes) | add(feet) | mat("print", color="#1688b3")'; } \
+{ cat hisui.pipe; echo 'figure = _head | add(bodyshape(1) - _below) | add(_wings) | add(tail) | add(beak) | add(eyes) | add(feet) | mat("print", color="#1688b3")'; } \
   | bob eval --out hisui_print.stl --out hisui_print.3mf -
 ```
 

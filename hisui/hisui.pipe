@@ -1,61 +1,83 @@
 # ひすい: 湊のカワセミキャラ (chibi kingfisher), about 10 cm tall. Faces -y, z up, mm.
 # bob eval --scene --out hisui.glb --render hisui.png hisui.pipe
+# Plush (ぬいぐるみ) version: add --set PLUSH=1
 units("mm")
+PLUSH = 0
 
 # --- colours ---
-def crown(m) = mat(m, color="#1688b3", roughness=0.55)
-def wingc(m) = mat(m, color="#0f6a96", roughness=0.55)
-def cyan(m) = mat(m, color="#3fd3e3", roughness=0.45)
-def orange(m) = mat(m, color="#ee7b2c", roughness=0.6)
-def white(m) = mat(m, color="#f7f3ea", roughness=0.6)
-def black(m) = mat(m, color="#18181c", roughness=0.25)
+# PLUSH=1: short soft pile on the body (rendered as fur), felt for the beak and feet, plastic safety eyes
+# lie= the way the pile lies: down on the body; back on the head, so its whorl hides under the beak.
+# FURFILE: how many strands go into exported files too (0: none; the GLB keeps a soft sheen material)
+FURFILE = 0
+def soft(m, name, c, l=1.1, lie=(0, 0, -1)) = fur(mat(m, name, color=c, roughness=0.95, sheen=0.8), length=l, lift=0.65, clump=0.35, density=3, jitter=0.35, lie=lie, export=FURFILE) if PLUSH else mat(m, name, color=c, roughness=0.55)
+def crown(m) = soft(m, "blue", "#1688b3")
+def wingc(m) = soft(m, "wing_blue", "#0f6a96")
+def cyan(m) = soft(m, "cyan", "#3fd3e3", 0.9)
+def orange(m) = soft(m, "orange", "#ee7b2c")
+def white(m) = soft(m, "white", "#f7f3ea")
+_back = (0, 1, 0)
+def felt(m, name, c) = mat(m, name, color=c, roughness=1, sheen=0.6) if PLUSH else mat(m, name, color=c, roughness=0.5)
+def black(m, name="black") = mat(m, name, color="#18181c", roughness=0.12, clearcoat=1) if PLUSH else mat(m, name, color="#18181c", roughness=0.25)
+def shinemat(m) = mat(m, "shine", color="#ffffff", roughness=0.8) if PLUSH else mat(m, "shine", color="#ffffff", emissive="#ffffff")
 
-# --- head and body: ellipsoids; colour patches are a 1.2 % larger copy cut to a region ---
+# --- head and body: ellipsoids, cut into colour pieces that fit together (no piece lies over another) ---
 HC = (0, -2, 70)
 def headshape(k) = sphere(33*k, segs=96, rings=48) | scale(1, 0.96, 0.92) | move(HC[0], HC[1], HC[2])
 BC = (0, 4, 31)
 def bodyshape(k) = sphere(1, segs=96, rings=48) | scale(27*k, 26*k, 29*k) | move(BC[0], BC[1], BC[2])
 # a point on the head surface: az degrees from the front toward +x, el degrees up, k times the radius
 def hp(az, el, k=1) = (HC[0] + 33*k*sin(radians(az))*cos(radians(el)), HC[1] - 31.68*k*cos(radians(az))*cos(radians(el)), HC[2] + 30.36*k*sin(radians(el)))
+# the same on the body
+def bp(az, el, k=1) = (BC[0] + 27*k*sin(radians(az))*cos(radians(el)), BC[1] - 26*k*cos(radians(az))*cos(radians(el)), BC[2] + 29*k*sin(radians(el)))
 
 FLOOR = 4.5
 _below = box(90, 90, 20, at=(0, 0, FLOOR - 10))
-body = bodyshape(1) - _below | crown()
-head = headshape(1) | crown()
 
-# orange underparts: the front of the body
-belly = bodyshape(1.012) * box(80, 60, 80, at=(0, -26, 30)) - _below | orange()
-# bright cyan stripe down the back
-back = bodyshape(1.02) * box(13, 40, 50, at=(0, 30, 38)) | cyan()
-# orange band from the side of the beak, through the eye and back down over the ear
+# head: orange band from the side of the beak, through the eye and back down over the ear;
+# white throat; white patches on the sides of the neck
 def bel(az) = -1 + (az - 12)*0.06 if az < 50 else 1.3 - (az - 50)*0.17
 _band = [12, 22, 32, 42, 50, 60, 72, 84, 96, 106]
 _bandr = [3.5, 4.5, 5.5, 7, 8.2, 8.8, 9, 8.6, 7.6, 6]
-cheek = headshape(1.012) * join([tube([hp(s*a, bel(a)) for a in _band], _bandr, segs=24, cap="round") for s in (-1, 1)]) | orange()
-# white throat and white patches on the sides of the neck
-throat = headshape(1.02) * (sphere(1, segs=48, rings=24) | scale(17, 16, 11) | move(0, -26, 52)) | white()
-neck = join([headshape(1.02) * (sphere(1, segs=32, rings=16) | scale(7, 7, 8.5) | move(hp(s*114, -15)[0], hp(s*114, -15)[1], hp(s*114, -15)[2])) for s in (-1, 1)]) | white()
+_bandz = join([tube([hp(s*a, bel(a)) for a in _band], _bandr, segs=24, cap="round") for s in (-1, 1)])
+_throatz = sphere(1, segs=48, rings=24) | scale(17, 16, 11) | move(0, -26, 52)
+_neckz = join([sphere(1, segs=32, rings=16) | scale(7, 7, 8.5) | move(hp(s*114, -15)[0], hp(s*114, -15)[1], hp(s*114, -15)[2]) for s in (-1, 1)])
+_head = headshape(1)
+head = _head - _bandz - _throatz - _neckz | soft("blue", "#1688b3", lie=_back)
+cheek = _head * _bandz - _neckz | soft("orange", "#ee7b2c", lie=_back)
+throat = _head * _throatz - _bandz | soft("white", "#f7f3ea", lie=_back)
+neck = _head * _neckz | soft("white", "#f7f3ea", lie=_back)
 
-# --- beak: a long dagger, slightly down ---
-beak = cone(8, 0.6, 44, segs=64) | scale(0.8, 1, 1) | rot(98, 0, 0) | move(0, -47.8, 65.5) | smooth(angle=60) | black()
+# body: orange front, bright cyan stripe down the back
+_body = bodyshape(1) - _below - _head
+_bellyz = box(80, 60, 80, at=(0, -26, 30))
+_stripez = box(13, 40, 50, at=(0, 30, 38))
+body = _body - _bellyz - _stripez | crown()
+belly = _body * _bellyz | orange()
+back = _body * _stripez | cyan()
+
+# --- beak: a long dagger, slightly down (plush: soft felt, round tip) ---
+_beakbase = (0, -26, 68.6)
+_beakdir = (0, -cos(radians(8)), -sin(radians(8)))
+beak = (tube([_beakbase, (0, _beakbase[1] + 40*_beakdir[1], _beakbase[2] + 40*_beakdir[2])], [7.6, 1.8], segs=48, cap="round") | scale(0.8, 1, 1) | felt("beak", "#2a2a30")) if PLUSH else (cone(8, 0.6, 44, segs=64) | scale(0.8, 1, 1) | rot(98, 0, 0) | move(0, -47.8, 65.5) | smooth(angle=60) | black("beak"))
 
 # --- eyes: big and glossy, in the orange band ---
-eyes = sphere(7.5, segs=48, rings=24, at=[hp(s*50, 4, 0.94) for s in (-1, 1)]) | black()
-shine = join(sphere(2.4, segs=24, rings=12, at=[hp(s*46, 10, 1.05) for s in (-1, 1)]), sphere(1.1, segs=16, rings=8, at=[hp(s*53, 0, 1.06) for s in (-1, 1)])) | mat("shine", color="#ffffff", emissive="#ffffff")
+eyes = sphere(7.5, segs=48, rings=24, at=[hp(s*50, 4, 0.94) for s in (-1, 1)]) | black("eye")
+shine = join(sphere(2.4, segs=24, rings=12, at=[hp(s*46, 10, 1.05) for s in (-1, 1)]), sphere(1.1, segs=16, rings=8, at=[hp(s*53, 0, 1.06) for s in (-1, 1)])) | shinemat()
 
 # --- wings: folded along the sides, following the body, tips back and down; pale blue spots ---
-def bp(az, el, k=1) = (BC[0] + 27*k*sin(radians(az))*cos(radians(el)), BC[1] - 26*k*cos(radians(az))*cos(radians(el)), BC[2] + 29*k*sin(radians(el)))
 def wingzone(s) = sphere(1, segs=48, rings=24) | scale(12, 16, 23) | rot(28, 0, 0) | move(bp(s*100, 0)[0], bp(s*100, 0)[1], bp(s*100, 0)[2])
-wings = join([bodyshape(1.09) * wingzone(s) for s in (-1, 1)]) | wingc()
+_wings = join([bodyshape(1.09) * wingzone(s) for s in (-1, 1)])
 _spots = [(84, 22), (95, 24), (106, 22), (89, 13), (100, 15), (111, 13), (95, 4), (106, 6)]
-spots = join([bodyshape(1.1) * sphere(1.3, segs=16, rings=8, at=bp(s*a, e, 1.09)) for s in (-1, 1) for a, e in _spots]) | cyan()
+_spotz = join([sphere(1.9 if PLUSH else 1.3, segs=16, rings=8, at=bp(s*a, e, 1.09)) for s in (-1, 1) for a, e in _spots])
+wings = _wings - _spotz | wingc()
+spots = _wings * _spotz | cyan()
 
 # --- tail: a short paddle pointing back and down ---
 tail = sphere(1, segs=48, rings=24) | scale(9, 3.5, 15) | rot(-35, 0, 0) | move(0, 30, 17) | wingc()
 
 # --- feet: three small toes each ---
 def foot(x) = join([tube([(x, -6, 9), (x + d, -17, FLOOR + 2)], [2.6, 2.0], segs=16) | add(sphere(2.0, segs=16, rings=8, at=(x + d, -17, FLOOR + 2))) for d in (-4, 0, 4)])
-feet = join(foot(10), foot(-10)) | mat("feet", color="#e5503a", roughness=0.5)
+feet = join(foot(10), foot(-10)) | felt("feet", "#e5503a")
 
 cam = (100, -185, 140)
 camera(cam, (0, -6, 50), fov=34)
