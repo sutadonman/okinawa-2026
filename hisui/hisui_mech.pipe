@@ -1,0 +1,100 @@
+# ひすい メカ: ひすいを人型ではなく鳥型のロボットにした版 (original mecha design).
+# About 15 cm tall. Faces -y, z up, mm.
+# bob eval --scene --out hisui_mech.glb --render hisui_mech.png hisui_mech.pipe
+units("mm")
+
+# --- paint and metal ---
+def armor(m, name, c) = mat(m, name, color=c, roughness=0.42, wear=0.35, dirt=0.4)
+def blue(m) = armor(m, "armor_blue", "#1688b3")
+def darkblue(m) = armor(m, "armor_wing", "#0f6a96")
+def orange(m) = armor(m, "armor_orange", "#ee7b2c")
+def white(m) = armor(m, "armor_white", "#e6e4dc")
+def red(m) = armor(m, "armor_red", "#e5503a")
+def cyanpaint(m) = armor(m, "armor_cyan", "#3fd3e3")
+def frame(m) = mat(m, "frame", color="#3a3e44", metallic=0.85, roughness=0.38, dirt=0.5)
+def dark(m) = mat(m, "dark_metal", color="#23252a", metallic=0.7, roughness=0.3)
+def glow(m) = mat(m, "glow", color="#8ff7ff", emissive="#8ff7ff", emission=2.5)
+def thrust(m) = mat(m, "thruster", color="#a8ecff", emissive="#5fd0ff", emission=3)
+
+# an octagon w wide and d deep with corners cut by c, moved dy along y (sections for loft)
+def oct(w, d, c, dy=0) = [(-w/2 + c, dy - d/2), (w/2 - c, dy - d/2), (w/2, dy - d/2 + c), (w/2, dy + d/2 - c), (w/2 - c, dy + d/2), (-w/2 + c, dy + d/2), (-w/2, dy + d/2 - c), (-w/2, dy - d/2 + c)]
+# a flat plate from an outline in (y, z), t thick along x (rot(90,0,90) turns x,y,z of extrude2d into y,z,x)
+def plate(pts, t) = extrude2d(pts, t) | move(0, 0, -t/2) | rot(90, 0, 90)
+
+# --- head: a faceted helmet ---
+head = loft([(104, oct(34, 34, 9, 2)), (110, oct(48, 48, 12, 0)), (124, oct(56, 54, 14, -1)), (138, oct(52, 50, 15, 0)), (147, oct(34, 34, 12, 2))]) | blue()
+crest = plate([(-16, 146), (2, 149), (22, 147), (30, 140), (14, 143), (-10, 144)], 3) | frame()
+antennas = join([tube([(s*17, 16, 140), (s*25, 44, 157)], [1.4, 0.5], segs=6) for s in (-1, 1)]) | frame()
+
+# beak: a long blade with a diamond section, in a hex collar
+beak = cone(10, 0.4, 50, segs=4) | scale(0.62, 1, 1) | rot(98, 0, 0) | move(0, -48.75, 117.5) | dark()
+collar = cyl(10.5, 6, segs=6, axis=y) | rot(8, 0, 0) | move(0, -28.5, 121.5) | frame()
+
+# orange band: armour plates on the front corners (with the eyes) and on the sides (over the ears)
+def eyen(s) = (s*0.7071, -0.7071, 0)
+def eyeat(s, t) = (s*21 + t*eyen(s)[0], -21 + t*eyen(s)[1], 125)
+cheeks = join([box(5, 22, 14) | bevel(all, 1.2) | rot(0, 0, -s*45) | move(eyeat(s, 1)[0], eyeat(s, 1)[1], 125) for s in (-1, 1)] + [box(5, 26, 12) | bevel(all, 1.2) | rot(-8, 0, 0) | move(s*28.5, -1, 121) for s in (-1, 1)]) | orange()
+# eyes: octagonal camera housings with glowing lenses
+eye_housings = join([cyl(6.5, 6, segs=8, axis=x) | rot(0, 0, -s*45) | move(eyeat(s, 4.5)[0], eyeat(s, 4.5)[1], 125) for s in (-1, 1)]) | frame()
+eyes = join([cyl(4.8, 0.8, segs=24, axis=x) | rot(0, 0, -s*45) | move(eyeat(s, 7.7)[0], eyeat(s, 7.7)[1], 125) for s in (-1, 1)]) | glow()
+# white throat plate under the beak; white vents behind the side plates
+throat = box(22, 4, 20) | bevel(all, 1.2) | rot(33, 0, 0) | move(0, -22.4, 113.4) | white()
+ear_vents = join([box(3, 7, 9) | bevel(all, 0.8) | move(s*27, 16, 118) for s in (-1, 1)]) | white()
+
+# --- neck and torso ---
+neck = cyl(12, 12, segs=10, at=(0, 3, 103)) | add(torus(12, 1.6, segs=20, at=(0, 3, 101))) | frame()
+torso = loft([(60, oct(34, 34, 9, 8)), (70, oct(48, 46, 13, 6)), (88, oct(54, 50, 15, 5)), (100, oct(46, 42, 13, 6)), (104, oct(30, 28, 9, 6))]) | blue()
+chest = join(box(34, 5, 26) | bevel(all, 2) | rot(-6, 0, 0) | move(0, -20.5, 86), box(28, 5, 11) | bevel(all, 1.6) | rot(14, 0, 0) | move(0, -17.5, 68)) | orange()
+vents = join([box(6, 1.2, 1.4) | rot(-6, 0, 0) | move(x, -23.4, z) for x in (-7, 7) for z in (89, 86, 83)]) | dark()
+bolts = join([cyl(1.3, 1.6, segs=6, axis=y) | rot(-6, 0, 0) | move(x, -23.4, z) for x in (-13, 13) for z in (77, 95)]) | frame()
+
+# --- back: booster pack with two nozzles, a glowing cyan spine, a missile pod on the right ---
+pack = box(36, 16, 34) | bevel(all, 4) | move(0, 31, 86) | frame()
+spine = box(4, 2, 28) | move(0, 39.2, 87) | glow()
+_noz = pipe(8, 6.2, 14, segs=12) | rot(35, 0, 0)
+nozzles = join([_noz | move(s*10, 42, 70) for s in (-1, 1)]) | dark()
+flames = join([cyl(6.1, 1, segs=16) | rot(35, 0, 0) | move(s*10, 41, 71.5) for s in (-1, 1)]) | thrust()
+pod = box(14, 22, 14) | bevel(all, 1.5) | cut(cyl(2.2, 10, segs=12, axis=y), at=[(x, -11, z) for x in (-3.5, 3.5) for z in (-3.5, 0, 3.5)]) | move(26, 28, 106) | frame()
+pod_stripe = box(14.2, 6, 14.2) | move(26, 36, 106) | mat("hazard", color="#f2c230", shader="stripes", color2="#1c1c1c", scale=0.6, roughness=0.5)
+
+# --- wings: three layered blades on each side; pale blue squares on the top one ---
+_wa = [(-8, 6), (14, 8), (26, -6), (20, -16), (-6, -14)]
+_wb = [(-4, 0), (20, 0), (40, -20), (38, -30), (12, -24), (-4, -16)]
+_wc = [(0, -6), (26, -8), (56, -38), (50, -42), (16, -30), (0, -20)]
+def wingat(p, s, x) = p | rot(0, s*6, 0) | move(s*x, -2, 98)
+wings_top = join([wingat(plate(_wa, 2.5), s, 33) for s in (-1, 1)]) | blue()
+wings = join([wingat(plate(_wb, 2.5), s, 31) for s in (-1, 1)] + [wingat(plate(_wc, 2.5), s, 29) for s in (-1, 1)]) | darkblue()
+wing_marks = join([wingat(box(1, 2.6, 2.6) | move(0, y, z), s, 34.6) for s in (-1, 1) for y, z in [(4, -2), (9, -2), (14, -3), (6.5, -7), (11.5, -7.5)]]) | cyanpaint()
+shoulders = join([cyl(5.5, 8, segs=8, axis=x, at=(s*28, -2, 98)) for s in (-1, 1)]) | frame()
+pauldrons = join([box(9, 20, 12) | bevel(all, 1.5) | rot(-6, s*12, 0) | move(s*33, -3, 103) for s in (-1, 1)]) | blue()
+name = text3d("HISUI", size=3.2, depth=0.6) | rot(90, 0, 90) | move(34.6, 10, 86) | white()
+
+# --- tail: three stabiliser blades fanned behind ---
+tail = join([box(7, 34, 2.4) | bevel(all, 0.8) | move(0, 17, 0) | rot(-38, 0, 0) | rot(0, 0, a) | move(0, 34, 66) for a in (-16, 0, 16)]) | darkblue()
+
+# --- legs: reverse joints, hip > knee (forward) > ankle (back) > foot ---
+def hip(s) = (s*18, 6, 64)
+def knee(s) = (s*21, -12, 44)
+def ankle(s) = (s*21, 12, 18)
+def footp(s) = (s*21, 0, 5)
+thighs = join([tube([hip(s), knee(s)], [9.5, 7], segs=6) for s in (-1, 1)]) | blue()
+leg_armor = join([box(4, 13, 26) | bevel(all, 1.2) | rot(-42, 0, 0) | move(s*28.5, -3, 54) for s in (-1, 1)] + [box(10, 3.5, 24) | bevel(all, 1) | rot(43, 0, 0) | move(s*21, -4.2, 27.5) for s in (-1, 1)]) | blue()
+shins = join([tube([knee(s), ankle(s)], [6.2, 5], segs=6) for s in (-1, 1)]) | frame()
+knee_guards = join([box(10, 6, 12) | bevel(all, 1.5) | rot(-20, 0, 0) | move(s*21, -16.5, 44) for s in (-1, 1)]) | white()
+joints = join([cyl(7, 13, segs=10, axis=x, at=hip(s)) for s in (-1, 1)] + [cyl(5.8, 11, segs=10, axis=x, at=knee(s)) for s in (-1, 1)] + [cyl(4.6, 9, segs=10, axis=x, at=ankle(s)) for s in (-1, 1)]) | frame()
+pistons = join([tube([(s*26, -4, 56), (s*26, 2, 30)], [1.2, 1.2], segs=8) for s in (-1, 1)]) | frame()
+metatarsals = join([tube([ankle(s), footp(s)], [4.6, 4], segs=6) for s in (-1, 1)]) | frame()
+def toes(s) = [tube([footp(s), (s*21 + d, -20, 3.2)], [3.4, 3.0], segs=6) for d in (-6, 0, 6)] + [tube([footp(s), (s*21, 13, 3.2)], [3.2, 2.8], segs=6)]
+feet = join([t for s in (-1, 1) for t in toes(s)]) | red()
+claws = join([cone(2.8, 0.3, 7, segs=6) | rot(95, 0, 0) | move(s*21 + d, -23.4, 2.9) for s in (-1, 1) for d in (-6, 0, 6)]) | dark()
+
+cam = (150, -275, 85)
+camera(cam, (0, -8, 78), fov=36)
+# light power: in this mm scene a light needs about a million times the watts it would in metres
+L = 1e6
+light("area", at=(-200, -220, 260), look=(0, 0, 80), power=6*L, size=180, color="#fff1e0")
+light("area", at=(180, 230, 200), look=(0, 0, 90), power=7*L, size=140, color="#9fd8ff")
+light("area", at=(260, -60, 50), look=(0, 0, 70), power=1.5*L, size=160)
+world(top="#3c4550", horizon="#3c4550", bottom="#3c4550", strength=0.35)
+ground(color="#5a636d", roughness=0.7)
+render(size=(1000, 1100), spp=96, exposure=-0.9)
